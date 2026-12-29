@@ -1185,7 +1185,7 @@ impl Canvas<'_> {
                 }
             }
             let ((r, c), (u, d)) = grid.area();
-            let mut selection = rect(x(c), y(r), x(d + 1), y(u + 1));
+            let selection = rect(x(c), y(r), x(d + 1), y(u + 1));
             for &((t, l), (b, k)) in &sheet.merges {
                 if y(t) >= bottom {
                     break;
@@ -1209,9 +1209,6 @@ impl Canvas<'_> {
                         ..cell.style
                     };
                     self.text(area, &cell.text, style, cell.numeric, v.zoom, None)
-                }
-                if grid.anchor == grid.end && grid.anchor == (t, l) {
-                    selection = area
                 }
             }
             for (i, shape) in sheet.shapes.iter().enumerate() {

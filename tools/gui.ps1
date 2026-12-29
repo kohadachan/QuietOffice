@@ -97,6 +97,10 @@ try {
     New-OfficeTestInput 'precision.xlsx' 'precision.xlsx' 'xl/sheets/one.xml' @'
 <worksheet><sheetData><row><c s="1"><v>43538.999999999942</v></c><c s="2"><v>1234567890</v></c></row></sheetData></worksheet>
 '@
+    New-OfficeTestInput 'validation.xlsx' 'merged.xlsx' 'xl/sheets/one.xml' @'
+<worksheet><sheetData><row r="5"><c r="A5"><v>12</v></c><c r="F5"><v>34</v></c></row></sheetData>
+<mergeCells count="2"><mergeCell ref="A5:D11"/><mergeCell ref="F5:J11"/></mergeCells></worksheet>
+'@
     New-OfficeTestInput 'validation.xlsx' 'valuebar.xlsx' 'xl/sheets/one.xml' @'
 <worksheet><sheetData><row>
 <c t="inlineStr"><is><t>&#x2611; First</t></is></c>

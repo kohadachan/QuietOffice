@@ -4,7 +4,7 @@ A small, portable, read-only viewer for Word, Excel and PowerPoint files on Wind
 
 [Download the latest release](https://github.com/kohadachan/QuietOffice/releases/latest) · [日本語の使い方](docs/USAGE.ja.md)
 
-Run `QuietOffice.exe` directly or extract `QuietOffice-v0.1.0-win-x64.zip` for the application, guides and third-party notices. No installer, Microsoft Office or additional runtime is required. The executable is unsigned. Windows SmartScreen may display a warning on first launch.
+Run `QuietOffice.exe` directly or extract `QuietOffice-v0.1.1-win-x64.zip` for the application, guides and third-party notices. No installer, Microsoft Office or additional runtime is required. The executable is unsigned. Windows SmartScreen may display a warning on first launch.
 
 ## Reading files
 

@@ -492,6 +492,15 @@ internal static class GuiCheck {
         Check(Copy()=="43","Find a single spreadsheet cell");
         Key(0x22,true);
         Check(Copy(true)=="42","Next worksheet");
+        Drop("merged.xlsx");
+        int from=Px(500)|(Px(185)<<16), to=Px(150)|(Px(145)<<16);
+        Send(window,0x201,1,from);
+        Send(window,0x200,1,to);
+        Send(window,0x202,0,to);
+        Check(Copy()=="12\t\t\t\t\t34\t\t\t\t"+String.Concat(System.Linq.Enumerable.Repeat("\r\n"+new string('\t',9),6)),
+            "Reverse drag includes both merged blocks and their full height");
+        ClickClient(500,185);
+        Check(Copy()=="34","Single merged cell copies only its value");
     }
 
     static void TestTransitions() {

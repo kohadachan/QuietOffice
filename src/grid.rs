@@ -83,7 +83,27 @@ impl Grid {
     }
     pub(crate) fn area(&self) -> Area {
         let ((r, c), (u, v)) = (self.anchor, self.end);
-        ((r.min(u), c.min(v)), (r.max(u), c.max(v)))
+        let mut area = ((r.min(u), c.min(v)), (r.max(u), c.max(v)));
+        let Some(sheet) = self.sheet() else {
+            return area;
+        };
+        // Expanding one edge can bring another merge into the selection.
+        // Always start from the two pointer cells so dragging back can shrink it.
+        loop {
+            let before = area;
+            for &((t, l), (b, k)) in &sheet.merges {
+                let ((top, left), (bottom, right)) = area;
+                if t > bottom {
+                    break;
+                }
+                if b >= top && l <= right && k >= left {
+                    area = ((top.min(t), left.min(l)), (bottom.max(b), right.max(k)));
+                }
+            }
+            if area == before {
+                return area;
+            }
+        }
     }
     pub(crate) fn mouse(&mut self, v: &mut View, x: f64, y: f64, down: bool) {
         if self.sheet().is_none() {
@@ -136,7 +156,12 @@ impl Grid {
             return Ok(text.encode_utf16().collect());
         }
         let s = self.sheet().ok_or("シートがありません")?;
-        let ((r, c), (u, v)) = self.area();
+        // A single merged cell copies just its value, without empty TSV fields.
+        let ((r, c), (u, v)) = if self.anchor == self.end {
+            (self.anchor, self.end)
+        } else {
+            self.area()
+        };
         if (u - r + 1) * (v - c + 1) > 2_000_000 {
             return Err("コピー範囲が大きすぎます".into());
         }
@@ -252,6 +277,59 @@ impl Grid {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn drag_includes_whole_merged_blocks_in_both_directions() {
+        let mut sheet = Sheet {
+            height: 15.,
+            width: 10.,
+            size: (11, 10),
+            merges: vec![((4, 0), (10, 3)), ((4, 5), (10, 9))],
+            ..Default::default()
+        };
+        for (col, text) in [(0, "Left"), (5, "Right")] {
+            sheet.cells.insert(
+                (4, col),
+                xlsx::Cell {
+                    text: text.into(),
+                    numeric: false,
+                    style: Default::default(),
+                },
+            );
+        }
+        let mut grid = Grid::from(vec![sheet]);
+        let mut view = View {
+            zoom: 1.,
+            width: 900.,
+            height: 500.,
+            ..Default::default()
+        };
+        grid.start(&mut view);
+        grid.resize(&mut view);
+        let copy = |g: &Grid| String::from_utf16(&g.tsv().unwrap()).unwrap();
+        for (from, to) in [(175., 595.), (595., 175.)] {
+            grid.mouse(&mut view, LEFT + from, GRID + 190., true);
+            grid.mouse(&mut view, LEFT + to, GRID + 110., false);
+            assert_eq!(grid.area(), ((4, 0), (10, 9)));
+            let text = copy(&grid);
+            assert_eq!(text.lines().count(), 7);
+            assert!(text.lines().all(|line| line.split('\t').count() == 10));
+            assert!(text.starts_with("Left\t\t\t\t\tRight"));
+            grid.mouse(&mut view, LEFT + from, GRID + 90., false);
+            assert_eq!(copy(&grid), if from < to { "Left" } else { "Right" });
+        }
+    }
+
+    #[test]
+    fn selection_expands_through_intersecting_merges_only() {
+        let mut grid = Grid::from(vec![Sheet {
+            merges: vec![((0, 3), (1, 3)), ((1, 4), (4, 4)), ((2, 1), (2, 3))],
+            ..Default::default()
+        }]);
+        grid.anchor = (1, 1);
+        grid.end = (3, 2);
+        assert_eq!(grid.area(), ((0, 1), (3, 3)));
+    }
 
     #[test]
     fn zoom_preserves_selection_and_switching_sheets_resets_it() {

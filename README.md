@@ -4,7 +4,7 @@ A small, portable, read-only viewer for Word, Excel and PowerPoint files on Wind
 
 [Download the latest release](https://github.com/kohadachan/QuietOffice/releases/latest) · [日本語の使い方](docs/USAGE.ja.md)
 
-Run `QuietOffice.exe` directly or extract `QuietOffice-v0.1.1-win-x64.zip` for the application, guides and third-party notices. No installer, Microsoft Office or additional runtime is required. The executable is unsigned. Windows SmartScreen may display a warning on first launch.
+Run `QuietOffice.exe` directly or extract `QuietOffice-v0.1.2-win-x64.zip` for the application, guides and third-party notices. No installer, Microsoft Office or additional runtime is required. The executable is unsigned. Windows SmartScreen may display a warning on first launch.
 
 ## Reading files
 
@@ -13,7 +13,7 @@ Drop a local file on the executable or its window, or press **Ctrl+O**. Search w
 | Format | What you can read | Selection |
 | --- | --- | --- |
 | Word · .docx, .doc | Continuous pages with text, basic formatting, tables and embedded pictures. Japanese vertical text, columns and wrapping are approximated. | Click a paragraph or table row, or drag across several. |
-| Excel · .xlsx, .xls | Worksheets, cached values, common number formats and merged ranges. | Drag over cells. Use Ctrl+Page Up or Ctrl+Page Down to change sheets. |
+| Excel · .xlsx, .xls | Worksheets, cached values, common number formats and merged ranges. XLSX also shows embedded PNG and JPEG pictures anchored over cells and some basic annotations. | Drag over cells. Use Ctrl+Page Up or Ctrl+Page Down to change sheets. |
 | PowerPoint · .pptx, .ppt | Slides, text boxes, shapes, connectors and pictures. Selected PPTX charts and SmartArt have simplified previews. | Click a text box or search to bring its text to the front. Drag across boxes for a range. |
 
 **Ctrl+A** selects the whole document, presentation or current sheet. **Ctrl+C** copies selected text. In Word and PowerPoint, **Esc** clears selection. On slides with supported effects, **Space** starts or restarts playback and **Esc** returns to a static view.

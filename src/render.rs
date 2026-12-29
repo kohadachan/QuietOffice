@@ -657,14 +657,7 @@ impl Canvas<'_> {
             self.target.SetTransform(&old);
         }
     }
-    fn slide_shape(
-        &mut self,
-        item: &crate::slides::Shape,
-        label: &crate::slides::Shape,
-        doc: &crate::slides::Deck,
-        page: &crate::slides::Slide,
-        selected: bool,
-    ) {
+    fn drawing(&mut self, item: &crate::slides::Shape, pictures: &word::Pictures) {
         let target = self.target;
         unsafe {
             let b = item.rect;
@@ -732,14 +725,29 @@ impl Canvas<'_> {
                 self.oriented(item, true, |c| {
                     c.picture(
                         id,
-                        &doc.pictures[id],
+                        &pictures[id],
                         area,
                         item.fmt.crop,
                         item.fmt.image_transparency,
                     )
                 });
             }
+        }
+    }
+    fn slide_shape(
+        &mut self,
+        item: &crate::slides::Shape,
+        label: &crate::slides::Shape,
+        doc: &crate::slides::Deck,
+        page: &crate::slides::Slide,
+        selected: bool,
+    ) {
+        self.drawing(item, &doc.pictures);
+        let target = self.target;
+        unsafe {
             if let Some(text) = &label.layout {
+                let b = item.rect;
+                let area = rect(b.x, b.y, b.x + b.w, b.y + b.h);
                 self.oriented(item, false, |c| {
                     target.PushAxisAlignedClip(&area, D2D1_ANTIALIAS_MODE_ALIASED);
                     let ink = TextInk::slide(item, page);
@@ -1086,7 +1094,7 @@ impl Canvas<'_> {
             false,
         );
     }
-    fn draw_grid(&self, v: &mut View, grid: &mut Grid) {
+    fn draw_grid(&mut self, v: &mut View, grid: &mut Grid) {
         let (w, h) = (v.width, v.height);
         let Some(sheet) = grid.sheets.get(grid.active) else {
             self.label(rect(0., 0., w, h), &v.message, MUTED, true, false);
@@ -1209,6 +1217,40 @@ impl Canvas<'_> {
                         ..cell.style
                     };
                     self.text(area, &cell.text, style, cell.numeric, v.zoom, None)
+                }
+            }
+            let visible = sheet.objects.iter().filter_map(|object| {
+                let mut b = object.bounds(v);
+                b.x += LEFT - v.x.offset;
+                b.y += GRID - v.y.offset;
+                (b.w > 0.
+                    && b.h > 0.
+                    && b.x < w
+                    && b.y < bottom
+                    && b.x + b.w > LEFT
+                    && b.y + b.h > GRID)
+                    .then_some((object, b))
+            });
+            if grid.pictures.image_bytes > BitmapCache::MAX {
+                self.bitmaps.prepare(
+                    visible.clone().filter_map(|(o, _)| {
+                        o.image.map(|id| (id, grid.pictures[id].pixels.len()))
+                    }),
+                );
+            }
+            for (object, b) in visible {
+                let mut item = crate::slides::Shape {
+                    rect: b,
+                    image: object.image,
+                    stroke: object.stroke,
+                    weight: object.weight * v.zoom as f32,
+                    ..Default::default()
+                };
+                item.fmt.fill = object.fill;
+                item.fmt.crop = object.crop;
+                item.fmt.image_transparency = object.transparency;
+                if object.geometry.place(&mut item, &[]).is_ok() {
+                    self.drawing(&item, &grid.pictures);
                 }
             }
             for (i, shape) in sheet.shapes.iter().enumerate() {
@@ -1378,7 +1420,7 @@ impl Canvas<'_> {
                 rect((w - NOTICE).max(0.), TOP, w, GRID)
             };
             self.fill(r, 0xfff4da, 1.);
-            self.label(r, "画像・グラフあり（未表示）", 0x815519, true, false);
+            self.label(r, "一部の図や画像は未表示", 0x815519, true, false);
         }
     }
 }

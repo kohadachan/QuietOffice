@@ -37,6 +37,7 @@ src/word/flow.rs
 src/word_tests.rs
 src/xls.rs
 src/xlsx.rs
+src/xlsx/drawing.rs
 tools/GuiCheck.cs
 tools/check-pe.ps1
 tools/export-public.ps1

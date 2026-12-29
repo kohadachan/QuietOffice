@@ -1,4 +1,4 @@
-use crate::{Document, LARGE, MIB, cfb, docx, grid::Grid, pptx, xlsx};
+use crate::{Document, LARGE, MIB, cfb, docx, pptx, xlsx};
 use quick_xml::{Reader, XmlVersion, events::Event};
 use std::{
     collections::HashMap,
@@ -162,6 +162,27 @@ impl<R: Read + Seek> Package<R> {
         }
         read_bytes(f, &mut self.remaining, 16 * MIB)
     }
+    pub(crate) fn embedded_image(
+        &mut self,
+        links: &HashMap<String, (String, String)>,
+        blip: &Attr,
+        cache: &mut HashMap<String, Option<usize>>,
+        pictures: &mut crate::word::Pictures,
+    ) -> Option<usize> {
+        let (kind, path) = links.get(blip.get("embed"))?;
+        if kind != "image" {
+            return None;
+        }
+        if let Some(id) = cache.get(path) {
+            return *id;
+        }
+        if cache.len() >= 256 {
+            return None;
+        }
+        let id = self.image(path).ok().and_then(|d| pictures.add(&d));
+        cache.insert(path.clone(), id);
+        id
+    }
     pub(crate) fn part(&mut self, name: &str) -> Res<String> {
         let file = self
             .zip
@@ -254,9 +275,7 @@ pub(crate) fn parse<R: Read + Seek>(mut input: R) -> Res<Document> {
                 return match e.local_name().into_inner() {
                     "presentation" => pptx::parse(pkg, &main_part, &xml).map(Document::Slides),
                     "document" => docx::parse(pkg, &main_part, &xml).map(Document::Word),
-                    "workbook" => xlsx::workbook(pkg, &main_part, &xml)
-                        .map(Grid::from)
-                        .map(Document::Excel),
+                    "workbook" => xlsx::workbook(pkg, &main_part, &xml).map(Document::Excel),
                     _ => Err(bad.into()),
                 };
             }

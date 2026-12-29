@@ -16,7 +16,7 @@ use std::{
 
 mod chart;
 mod diagram;
-mod shapes;
+pub(crate) mod shapes;
 mod timing;
 
 use windows_numerics::Vector2;
@@ -527,23 +527,8 @@ impl<R: Read + Seek> Reader<R> {
         self.pkg.part(part)
     }
     fn image(&mut self, deck: &mut Deck, links: &Links, a: &Attr) -> Option<usize> {
-        let (k, path) = links.get(a.get("embed"))?;
-        if k != "image" {
-            return None;
-        }
-        if let Some(id) = self.images.get(path) {
-            return *id;
-        }
-        if self.images.len() >= 256 {
-            return None;
-        }
-        let id = self
-            .pkg
-            .image(path)
-            .ok()
-            .and_then(|d| deck.pictures.add(&d));
-        self.images.insert(path.clone(), id);
-        id
+        self.pkg
+            .embedded_image(links, a, &mut self.images, &mut deck.pictures)
     }
     // A slide can inherit from a layout, which in turn inherits from a master.
     fn template(

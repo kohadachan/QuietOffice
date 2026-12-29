@@ -10,6 +10,7 @@ use std::{
 };
 
 type Res<T> = Result<T, String>;
+mod drawing;
 pub type Pos = (usize, usize);
 pub type Area = (Pos, Pos);
 const ROWS: usize = 1_048_576;
@@ -54,6 +55,7 @@ pub struct Shape {
 }
 #[derive(Default)]
 pub struct Sheet {
+    pub(crate) objects: Vec<drawing::Object>,
     pub shapes: Vec<Shape>,
     pub name: String,
     pub hidden: bool,
@@ -134,6 +136,7 @@ impl Attr {
 }
 #[derive(Default)]
 struct Book {
+    wide_digits: bool,
     shared: Vec<String>,
     formats: HashMap<usize, String>,
     indexed: Option<[u32; 64]>,
@@ -147,7 +150,7 @@ pub(crate) fn workbook<R: Read + Seek>(
     mut pkg: Package<R>,
     workbook: &str,
     xml: &str,
-) -> Res<Vec<Sheet>> {
+) -> Res<crate::grid::Grid> {
     let links = pkg.links(workbook)?;
     let mut book = Book::default();
     let mut sheets = Vec::new();
@@ -207,15 +210,30 @@ pub(crate) fn workbook<R: Read + Seek>(
             Ok(())
         })?;
     }
-    sheets
-        .into_iter()
-        .map(|(mut sheet, p)| {
-            if let Some(p) = p {
-                book.sheet(&pkg.part(p)?, &mut sheet)?;
+    let mut grid = crate::grid::Grid::default();
+    let mut drawings = Vec::new();
+    for (mut sheet, p) in sheets {
+        if let Some(p) = p
+            && let Some(id) = book.sheet(&pkg.part(p)?, &mut sheet)?
+        {
+            drawings.push((grid.sheets.len(), p, id));
+        }
+        grid.sheets.push(sheet);
+    }
+    // Read cell data first so optional images cannot use up the ZIP budget
+    // needed for later worksheets.
+    if !drawings.is_empty() {
+        let mut media = drawing::Media::default();
+        media.pictures.expected = pkg.image_count();
+        for (i, p, id) in drawings {
+            let sheet = &mut grid.sheets[i];
+            if media.load(&mut pkg, p, &id, sheet).is_err() {
+                sheet.drawings = true;
             }
-            Ok(sheet)
-        })
-        .collect()
+        }
+        grid.pictures = media.pictures;
+    }
+    Ok(grid)
 }
 fn phonetic(path: &[String]) -> bool {
     path.iter().any(|s| s == "rPh")
@@ -363,6 +381,8 @@ impl Book {
         let mut sum = [0u64; 3];
         let mut samples = 0u64;
         let mut font = (false, None);
+        let mut pgothic = false;
+        let mut size = 0.;
         let mut fill = None;
         walk(xml, "styleSheet", |n, path, e| {
             let parent = path.last().map_or("", String::as_str);
@@ -378,6 +398,16 @@ impl Book {
                         .insert(a.id("numFmtId")?, a.get("formatCode").into());
                 }
                 ("font", Open(_)) => font = (false, None),
+                ("name", Open(a)) if parent == "font" && fonts.is_empty() => {
+                    pgothic = matches!(a.get("val"), "ＭＳ Ｐゴシック" | "MS PGothic");
+                }
+                ("sz", Open(a)) if parent == "font" && fonts.is_empty() => {
+                    size = a.get("val").parse::<f64>().unwrap_or_default();
+                }
+                ("font", Close) if fonts.is_empty() => {
+                    self.wide_digits = pgothic && size == 11.;
+                    fonts.push(font);
+                }
                 ("b", Open(a)) if parent == "font" => {
                     font.0 = !matches!(a.get("val"), "0" | "false")
                 }
@@ -505,7 +535,11 @@ impl Book {
             style,
         })
     }
-    fn sheet(&mut self, xml: &str, s: &mut Sheet) -> Res<()> {
+    fn sheet(&mut self, xml: &str, s: &mut Sheet) -> Res<Option<String>> {
+        let mut drawing = None;
+        // MS PGothic 11 uses 8-pixel digits. Keep column boundaries aligned
+        // with fixed-size pictures and their markers in Japanese workbooks.
+        let width_scale = if self.wide_digits { 8. / 7. } else { 1. };
         let mut row = 0;
         let mut next_row = 0;
         let mut col = 0;
@@ -533,7 +567,7 @@ impl Book {
                 }
                 ("sheetFormatPr", Open(a)) => {
                     s.height = a.dim("defaultRowHeight", s.height, 410.)?;
-                    s.width = a.dim("defaultColWidth", s.width, 256.)?;
+                    s.width = a.dim("defaultColWidth", s.width / width_scale, 256.)? * width_scale;
                 }
                 ("col", Open(a)) if path.len() == 1 || path.last().is_some_and(|p| p == "cols") => {
                     let lo = index(a.get("min"), COLS)?;
@@ -548,7 +582,7 @@ impl Book {
                     let width = if a.yes("hidden") {
                         0.
                     } else {
-                        a.dim("width", s.width, 256.)?
+                        a.dim("width", s.width / width_scale, 256.)? * width_scale
                     };
                     for i in lo..=hi {
                         s.widths.insert(i, width);
@@ -636,6 +670,9 @@ impl Book {
                     s.include(hi);
                     s.merges.push((lo, hi));
                 }
+                ("drawing", Open(a)) if path.len() == 1 && !a.rel_id().is_empty() => {
+                    drawing = Some(a.rel_id().to_owned());
+                }
                 ("drawing" | "legacyDrawing" | "picture" | "oleObjects" | "controls", Open(_)) => {
                     s.drawings = true;
                     extension = Some(path.len() + 1);
@@ -644,7 +681,8 @@ impl Book {
             }
             Ok(())
         })?;
-        validate_merges(&mut s.merges)
+        validate_merges(&mut s.merges)?;
+        Ok(drawing)
     }
 }
 // At each row boundary the active column intervals must be disjoint.

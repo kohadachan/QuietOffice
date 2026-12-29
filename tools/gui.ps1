@@ -17,7 +17,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Could not generate GUI fixtures.' }
     & $compiler /nologo /target:exe /codepage:65001 "/out:$driver" /r:System.Drawing.dll tools\GuiCheck.cs
     if ($LASTEXITCODE -ne 0) { throw 'Could not build the GUI test driver.' }
-    $names = 'book.xls','controls.xls','validation.xlsx','changes.doc','table.docx','vertical2.docx','vertical3.docx',
+    $names = 'book.xls','controls.xls','validation.xlsx','pictures.xlsx','changes.doc','table.docx','vertical2.docx','vertical3.docx',
         'slides.ppt','contrast.pptx','rotate.pptx','chart.pptx','org.pptx','fade.pptx'
     foreach ($name in $names) {
         Copy-Item -LiteralPath (Join-Path 'target\gui\fixtures' $name) -Destination $inputs

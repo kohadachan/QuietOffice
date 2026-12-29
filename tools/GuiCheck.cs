@@ -501,6 +501,14 @@ internal static class GuiCheck {
             "Reverse drag includes both merged blocks and their full height");
         ClickClient(500,185);
         Check(Copy()=="34","Single merged cell copies only its value");
+        Drop("pictures.xlsx");
+        Check(Copy(true)=="42","Floating pictures do not expand the copied cell range");
+        if(visual) using(var shot=Shot("sheet-pictures")) {
+            Check(Ink(shot,160,70,65,40,Red)>2000 && Ink(shot,320,70,65,40,Red)>2000,
+                "Both worksheet picture anchor types are visible");
+            Check(Ink(shot,111,63,44,44,delegate(Color p){return p.B>190 && p.R<80;})>100,
+                "Worksheet annotation is above the picture");
+        }
     }
 
     static void TestTransitions() {

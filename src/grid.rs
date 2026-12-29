@@ -14,6 +14,7 @@ pub(crate) const NOTICE: f64 = 170.;
 
 #[derive(Default)]
 pub(crate) struct Grid {
+    pub(crate) pictures: crate::word::Pictures,
     pub(crate) shape_heights: Vec<f64>,
     pub(crate) found_shape: usize,
     pub(crate) sheets: Vec<Sheet>,
@@ -74,12 +75,20 @@ impl Grid {
         self.shape_heights = vec![0.; s.shapes.len()];
         let z = v.zoom;
         // Match Excel at 100%: 7 px per character unit and 96 px per 72 pt.
-        v.x.init(s.size.1.max(26), |c| {
-            s.widths.get(&c).unwrap_or(&s.width) * 7. * z
-        });
-        v.y.init(s.size.0.max(100), |r| {
+        let mut size = (s.size.0.max(100), s.size.1.max(26));
+        for object in &s.objects {
+            let (row, col) = object.last_cell();
+            size = (size.0.max(row + 1), size.1.max(col + 1));
+        }
+        v.x.init(size.1, |c| s.widths.get(&c).unwrap_or(&s.width) * 7. * z);
+        v.y.init(size.0, |r| {
             s.heights.get(&r).unwrap_or(&s.height) * 4. / 3. * z
         });
+        for object in &s.objects {
+            let b = object.bounds(v);
+            v.x.extent = v.x.extent.max(b.x + b.w);
+            v.y.extent = v.y.extent.max(b.y + b.h);
+        }
     }
     pub(crate) fn area(&self) -> Area {
         let ((r, c), (u, v)) = (self.anchor, self.end);

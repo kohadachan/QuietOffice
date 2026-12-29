@@ -6,7 +6,7 @@ use crate::slides::geometry::{
     Transform,
 };
 
-pub(super) fn preset(name: &str) -> Option<Preset> {
+pub(crate) fn preset(name: &str) -> Option<Preset> {
     Some(match name {
         "line" | "lineInv" | "straightConnector1" => Connector(1, false),
         "bentConnector2" => Connector(2, false),
@@ -44,14 +44,14 @@ pub(super) fn preset(name: &str) -> Option<Preset> {
         _ => return None,
     })
 }
-pub(super) fn transform(a: &Attr) -> Transform {
+pub(crate) fn transform(a: &Attr) -> Transform {
     Transform {
         flip_x: a.yes("flipH"),
         flip_y: a.yes("flipV"),
         degrees: (a.get("rot").parse::<i32>().unwrap_or(0) % 21600000) as f64 / 60000.,
     }
 }
-pub(super) fn width(a: &Attr) -> f32 {
+pub(crate) fn width(a: &Attr) -> f32 {
     let w = emu(a.get("w")) as f32;
     if w > 0. { w.clamp(0.25, 96.) } else { 0. }
 }
